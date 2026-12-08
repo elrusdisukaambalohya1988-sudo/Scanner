@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LangCanner</title>
+
+<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<style>
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    background: #080808;
+    color: white;
+    min-height: 100vh;
+    padding: 20px;
+}
+
+.container {
+    max-width: 480px;
+    margin: auto;
+}
+
+header {
+    text-align: center;
+    padding: 25px 0;
+}
+
+.logo {
+    font-size: 35px;
+    font-weight: 900;
+    letter-spacing: 2px;
+}
+
+.logo span {
+    color: #888;
+}
+
+.subtitle {
+    color: #777;
+    font-size: 12px;
+    margin-top: 8px;
+}
+
+.card {
+    background: #151515;
+    border: 1px solid #303030;
+    padding: 20px;
+    border-radius: 15px;
+    margin-bottom: 17px;
+}
+
+h3 {
+    margin-bottom: 15px;
+    font-size: 16px;
+}
+
+.tabs {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 15px;
+}
+
+button {
+    background: #252525;
+    color: white;
+    border: 1px solid #444;
+    border-radius: 9px;
+    padding: 12px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+button:active {
+    background: #555;
+}
+
+.tabs button {
+    flex: 1;
+}
+
+.active {
+    background: white !important;
+    color: black !important;
+}
+
+input, textarea {
+    width: 100%;
+    padding: 13px;
+    background: #080808;
+    border: 1px solid #444;
+    color: white;
+    border-radius: 9px;
+    margin-bottom: 12px;
+    outline: none;
+}
+
+textarea {
+    resize: vertical;
+    min-height: 85px;
+}
+
+.main-btn {
+    width: 100%;
+    background: white;
+    color: black;
+    margin-top: 5px;
+}
+
+#reader {
+    width: 100%;
+    overflow: hidden;
+    border-radius: 10px;
+}
+
+#qr-output {
+    background: white;
+    padding: 15px;
+    width: fit-content;
+    margin: 20px auto;
+    border-radius: 10px;
+    display: none;
+}
+
+#result {
+    background: #080808;
+    padding: 14px;
+    border-radius: 9px;
+    color: #ddd;
+    overflow-wrap: anywhere;
+    min-height: 45px;
+    margin: 12px 0;
+    font-size: 14px;
+}
+
+.status {
+    text-align: center;
+    font-size: 12px;
+    color: #888;
+    margin-top: 12px;
+}
+
+.small-btn {
+    width: 100%;
+    margin-top: 8px;
+}
+
+footer {
+    text-align: center;
+    padding: 20px;
+    color: #666;
+    font-size: 11px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+    <div class="logo">LANG<span>CANNER</span></div>
+    <div class="subtitle">QR SCANNER & GENERATOR</div>
+</header>
+
+<div class="card">
+    <h3>QR Scanner</h3>
+
+    <div class="tabs">
+        <button class="active" id="camera-tab"
+        onclick="showCamera()">Kamera</button>
+
+        <button id="file-tab"
+        onclick="showFile()">Galeri</button>
+    </div>
+
+    <div id="camera-area">
+        <div id="reader"></div>
+        <button class="main-btn small-btn"
+        onclick="startCamera()">Hidupkan Kamera</button>
+        <button class="small-btn"
+        onclick="stopCamera()">Matikan Kamera</button>
+    </div>
+
+    <div id="file-area" style="display:none">
+        <input type="file" id="scan-file"
+        accept="image/*">
+        <button class="main-btn"
+        onclick="scanImage()">Scan Gambar</button>
+    </div>
+
+    <p class="status" id="scan-status">
+        Scanner siap digunakan
+    </p>
+
+    <h3 style="margin-top:20px">Hasil Scan</h3>
+    <div id="result">Belum ada hasil QR.</div>
+
+    <button class="small-btn"
+    onclick="copyResult()">Salin Hasil</button>
+</div>
+
+<div class="card">
+    <h3>QR Generator</h3>
+
+    <textarea id="qr-text"
+    placeholder="Masukkan teks atau link di sini..."></textarea>
+
+    <button class="main-btn"
+    onclick="generateQR()">BUAT QR CODE</button>
+
+    <div id="qr-output"></div>
+
+    <button id="download-btn"
+    class="small-btn"
+    style="display:none"
+    onclick="downloadQR()">Download PNG</button>
+</div>
+
+<div class="card">
+    <h3>Foto Menjadi QR</h3>
+
+    <p style="color:#999;font-size:12px;margin-bottom:12px">
+        Masukkan URL foto yang sudah diunggah ke internet.
+        QR akan membuka foto tersebut.
+    </p>
+
+    <input type="url" id="photo-url"
+    placeholder="https://contoh.com/foto.jpg">
+
+    <button class="main-btn"
+    onclick="generatePhotoQR()">
+        BUAT QR FOTO
+    </button>
+</div>
+
+<footer>
+    LANGCANNER © 2026<br>
+    SIMPLE • FAST • BLACK & WHITE
+</footer>
+
+</div>
+
+<script>
+let scanner = null;
+let currentResult = "";
+
+function showCamera() {
+    document.getElementById("camera-area").style.display = "block";
+    document.getElementById("file-area").style.display = "none";
+
+    document.getElementById("camera-tab").classList.add("active");
+    document.getElementById("file-tab").classList.remove("active");
+}
+
+function showFile() {
+    stopCamera();
+
+    document.getElementById("camera-area").style.display = "none";
+    document.getElementById("file-area").style.display = "block";
+
+    document.getElementById("file-tab").classList.add("active");
+    document.getElementById("camera-tab").classList.remove("active");
+}
+
+function displayResult(text) {
+    currentResult = text;
+    document.getElementById("result").textContent = text;
+    document.getElementById("scan-status").textContent = "QR berhasil ditemukan!";
+}
+
+function startCamera() {
+    if (!window.Html5Qrcode) {
+        alert("Library scanner gagal dimuat. Periksa koneksi internet.");
+        return;
+    }
+
+    if (!scanner) {
+        scanner = new Html5Qrcode("reader");
+    }
+
+    if (scanner.isScanning) return;
+
+    scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        (decodedText) => {
+            displayResult(decodedText);
+            stopCamera();
+        },
+        () => {}
+    ).then(() => {
+        document.getElementById("scan-status").textContent =
+        "Kamera sedang aktif...";
+    }).catch(err => {
+        document.getElementById("scan-status").textContent =
+        "Kamera gagal dibuka. Izinkan akses kamera.";
+    });
+}
+
+function stopCamera() {
+    if (scanner && scanner.isScanning) {
+        scanner.stop().catch(() => {});
+    }
+}
+
+async function scanImage() {
+    const file = document.getElementById("scan-file").files[0];
+
+    if (!file) {
+        alert("Pilih gambar QR terlebih dahulu!");
+        return;
+    }
+
+    const tempScanner = new Html5Qrcode("reader");
+
+    try {
+        const result = await tempScanner.scanFile(file, true);
+        displayResult(result);
+    } catch (err) {
+        document.getElementById("scan-status").textContent =
+        "QR tidak ditemukan dalam gambar.";
+    }
+}
+
+function copyResult() {
+    if (!currentResult) {
+        alert("Belum ada hasil untuk disalin!");
+        return;
+    }
+
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(currentResult)
+        .then(() => alert("Berhasil disalin!"))
+        .catch(() => alert("Gagal menyalin hasil."));
+    } else {
+        alert("Clipboard memerlukan HTTPS atau localhost.");
+    }
+}
+
+function makeQR(text) {
+    const output = document.getElementById("qr-output");
+
+    if (!text.trim()) {
+        alert("Masukkan teks atau link terlebih dahulu!");
+        return;
+    }
+
+    output.innerHTML = "";
+    output.style.display = "block";
+
+    new QRCode(output, {
+        text: text,
+        width: 240,
+        height: 240,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.M
+    });
+
+    document.getElementById("download-btn").style.display = "block";
+}
+
+function generateQR() {
+    makeQR(document.getElementById("qr-text").value);
+}
+
+function generatePhotoQR() {
+    const url = document.getElementById("photo-url").value.trim();
+
+    if (!url) {
+        alert("Masukkan URL foto terlebih dahulu!");
+        return;
+    }
+
+    try {
+        const parsed = new URL(url);
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") {
+            throw new Error();
+        }
+        makeQR(parsed.href);
+    } catch {
+        alert("URL foto tidak valid!");
+    }
+}
+
+function downloadQR() {
+    const output = document.getElementById("qr-output");
+    const canvas = output.querySelector("canvas");
+    const img = output.querySelector("img");
+
+    let url;
+
+    if (canvas) {
+        url = canvas.toDataURL("image/png");
+    } else if (img) {
+        url = img.src;
+    } else {
+        alert("QR belum selesai dibuat!");
+        return;
+    }
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "LangCanner-QR.png";
+    link.click();
+}
+</script>
+</body>
+</html>
